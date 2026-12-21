@@ -2711,7 +2711,7 @@ SCREENS.setup=()=>{live({mode:"idle",qid:"setup",game:"Christmas Game",msg:"Choi
 const GAMES=[
  {k:"million",n:"Le Million de Noël",d:"15 questions tirées au hasard parmi 70, de plus en plus dures, paliers de 1 à 30 points et 3 jokers.",t1:"#c21a2e",t2:"#5a0812"},
  {k:"eighties",n:"Spécial années 80",d:"10 questions sur les films, la musique et les jouets des années 80. 2 points par bonne réponse.",t1:"#c2338a",t2:"#4a0d55"},
- {k:"timesup",n:"Time's Up de Noël",d:"40 cartes, 3 manches : décrire, un seul mot, mimer.",t1:"#2a6fd1",t2:"#0d2a5a"},
+ {k:"timesup",n:"Time's Up de Noël",d:"De 10 à 40 cartes au choix, 3 manches : décrire, un seul mot, mimer.",t1:"#2a6fd1",t2:"#0d2a5a"},
  {k:"podium",n:"Le podium",d:"Classement final, fanfare et applaudissements.",t1:"#f2c14e",t2:"#a8101a"}
 ];
 SCREENS.menu=()=>{live({mode:"idle",qid:"menu",game:"Christmas Game",msg:"Le prochain jeu arrive. Regarde la télé !"});say(SAY.menu);
@@ -2813,14 +2813,14 @@ SCREENS.prix=()=>{let i=0;
  draw()};
 
 /* ---------- Time's Up ---------- */
-SCREENS.timesup=()=>{let round=0,deck=[],cur=0,running=false,card=null;const RULES=["Manche 1 : décrire avec autant de mots qu'on veut","Manche 2 : un seul mot","Manche 3 : mimer, sans parler"];
+SCREENS.timesup=()=>{let round=0,deck=[],cur=0,running=false,card=null,GC=[];const RULES=["Manche 1 : décrire avec autant de mots qu'on veut","Manche 2 : un seul mot","Manche 3 : mimer, sans parler"];
  const shuffle=a=>{for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a};
- const newRound=()=>{deck=shuffle([...CARDS]);live({mode:"tu",qid:"tu-"+round,game:"Time's Up de Noël",msg:RULES[round]+". Regarde la télé et devine !",rule:RULES[round],left:deck.length,total:CARDS.length,player:null});
-  say(round===0?SAY.timesup:`<p>« Manche ${round+1} ! ${esc(RULES[round].split(" : ")[1])}… Les mêmes cartes, mais en plus dur ! »</p>`);draw()};
+ const newRound=()=>{deck=shuffle([...GC]);live({mode:"tu",qid:"tu-"+round,game:"Time's Up de Noël",msg:RULES[round]+". Regarde la télé et devine !",rule:RULES[round],left:deck.length,total:GC.length,player:null});
+  say(round===0?SAY.timesup.replace("Quarante cartes",GC.length+" cartes"):`<p>« Manche ${round+1} ! ${esc(RULES[round].split(" : ")[1])}… Les mêmes cartes, mais en plus dur ! »</p>`);draw()};
  const draw=()=>{
   $("#main").innerHTML=`<div class="scr">
    <p class="rule">${RULES[round]}</p>
-   <p class="qn">Cartes restantes : ${deck.length} / ${CARDS.length}</p>
+   <p class="qn">Cartes restantes : ${deck.length} / ${GC.length}</p>
    <div class="row" id="who">${S.players.map((p,j)=>`<button data-j="${j}" style="border-color:${col(j)};${j===cur?`background:${col(j)};color:#2a0a10`:""}">${esc(p.n)}</button>`).join("")}</div>
    <div class="clock" id="clk">30</div>
    <div class="tu" id="card">${deck.length?(running?esc(card):"Prêt ?"):"Plus de cartes !"}</div>
@@ -2829,12 +2829,21 @@ SCREENS.timesup=()=>{let round=0,deck=[],cur=0,running=false,card=null;const RUL
   $("#who").onclick=e=>{const b=e.target.closest("button");if(b&&!running){cur=+b.dataset.j;live({player:cur});draw()}};
   renderScores(cur);
   if($("#start"))$("#start").onclick=()=>{running=true;card=deck[0];live({player:cur,left:deck.length});draw();countdown($("#clk"),30,()=>{running=false;$("#card").textContent="Temps écoulé !";["yes","pass"].forEach(x=>$("#"+x)&&($("#"+x).disabled=true));$("#start")&&($("#start").disabled=false)})};
-  if($("#yes"))$("#yes").onclick=()=>{deck.shift();addPts(cur,1);play("ok");live({left:deck.length});if(!deck.length){if(timer){clearInterval(timer);timer=null}running=false;play("fanfare2");draw();return}card=deck[0];$("#card").textContent=card;$(".qn").textContent=`Cartes restantes : ${deck.length} / ${CARDS.length}`;renderScores(cur)};
+  if($("#yes"))$("#yes").onclick=()=>{deck.shift();addPts(cur,1);play("ok");live({left:deck.length});if(!deck.length){if(timer){clearInterval(timer);timer=null}running=false;play("fanfare2");draw();return}card=deck[0];$("#card").textContent=card;$(".qn").textContent=`Cartes restantes : ${deck.length} / ${GC.length}`;renderScores(cur)};
   if($("#pass"))$("#pass").onclick=()=>{deck.push(deck.shift());card=deck[0];$("#card").textContent=card};
   if($("#nr"))$("#nr").onclick=()=>{round++;play("fanfare2");newRound()};
   if($("#end"))$("#end").onclick=()=>{S.done.timesup=1;save();play("applause2");go("menu")};
   keyQ={pick:()=>{},reveal:()=>$("#yes")&&!$("#yes").disabled&&$("#yes").click(),next:()=>$("#pass")&&!$("#pass").disabled&&$("#pass").click()}};
- newRound()};
+ const pick=()=>{live({mode:"idle",qid:"tu-choix",game:"Time's Up de Noël",msg:"Le présentateur prépare les cartes…"});
+  const per=.62,el=EVE.start?(Date.now()-EVE.start)/60000:null,rest=el!=null?Math.round(90-el-10):null;
+  const sug=rest!=null?Math.max(10,Math.min(40,Math.round(rest/per/5)*5)):40;
+  say(`<p>« Avant de commencer, je prépare le paquet de cartes… »</p><p class="tip">${rest!=null?`Il reste environ ${Math.max(0,rest)} min avant le podium : je conseille <b>${sug} cartes</b>.`:`Lancez le chrono de la soirée pour avoir un conseil. Par défaut : 40 cartes.`} Les mêmes cartes servent aux 3 manches.</p>`);
+  $("#main").innerHTML=`<div class="scr" style="text-align:center"><h1 class="title">Combien de cartes ?</h1>
+   <p class="sub">Les mêmes cartes servent pour les 3 manches. Durée estimée pour tout le jeu.</p>
+   <div class="tiles" id="nc">${[10,15,20,25,30,35,40].map(n=>`<button class="tile" data-n="${n}" style="--t1:${n===sug?"#d4202f":"#1f6b45"};--t2:${n===sug?"#5a0812":"#0b3a22"};min-height:120px;text-align:center;align-items:center"><h3>${n} cartes</h3><p>≈ ${Math.round(n*per)} min${n===sug?" · conseillé":""}</p></button>`).join("")}</div></div>`;
+  $("#nc").onclick=e=>{const b=e.target.closest(".tile");if(!b)return;GC=shuffle([...CARDS]).slice(0,+b.dataset.n);play("fanfare2");newRound()};
+  keyQ=null};
+ pick()};
 
 /* ---------- Podium ---------- */
 SCREENS.podium=()=>{live({mode:"podium",qid:"podium",game:"Le podium",msg:"Regarde la télé pour le classement final !"});say(SAY.podium);const r=S.players.map((p,i)=>({...p,i})).sort((a,b)=>b.s-a.s);
